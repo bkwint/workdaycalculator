@@ -3,3 +3,4 @@ dist/
 .config/
 .cache/
 .config.example/
+test/

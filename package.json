@@ -4,30 +4,35 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "start": "node dist/src/app.js",
-    "start:local": "nodemon --esm ./src/app.ts",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
-    "build": "tsc"
+    "start": "node dist/src/server.js",
+    "start:local": "npm run build && (tsc --project tsconfig.build.json --watch --preserveWatchOutput & node --watch dist/src/server.js)",
+    "test": "vitest run",
+    "typecheck": "tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.build.json",
+    "test:watch": "vitest",
+    "lint": "oxlint --deny-warnings src test",
+    "audit": "better-npm-audit audit"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@types/express": "^4.17.17",
-    "@types/lodash": "^4.14.191",
-    "@types/luxon": "^3.2.0",
     "date-easter": "^1.0.2",
-    "express": "^4.18.2",
-    "joi": "^17.8.3",
-    "lodash": "^4.17.21",
-    "luxon": "^3.2.1",
-    "webpack": "^5.79.0"
+    "express": "^4.22.3",
+    "joi": "^17.13.9",
+    "luxon": "^3.7.2"
   },
   "devDependencies": {
-    "jest": "^29.4.3",
-    "nodemon": "^2.0.20",
-    "ts-loader": "^9.4.2",
-    "ts-node": "^10.9.1",
-    "typescript": "^4.9.5"
+    "@types/express": "^4.17.25",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
+    "better-npm-audit": "^4.2.2",
+    "oxlint": "^1.95.0",
+    "supertest": "^7.3.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

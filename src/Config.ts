@@ -1,71 +1,87 @@
 import path from 'path';
 import fs from 'fs';
-import DiskCache from "./DiskCache.js";
-import Workdays from "./Workdays.js";
+import { DateTime } from 'luxon';
+import type DiskCache from './DiskCache.js';
+import type Workdays from './Workdays.js';
 
 import generate from './lib/generate.js';
-import ConfigInterface from './interfaces/ConfigInterface.js';
+import errorMessage from './lib/errorMessage.js';
 import IOBase from './IOBase.js';
+import configSchema from './validation/domain/config.js';
+import { parseStoredData } from './validation/validators.js';
+import type { ConfigInterface } from './interfaces/ConfigInterface.js';
 
 class Config extends IOBase {
-  private workdays: Workdays;
-  private cache: DiskCache;
+  private readonly workdays: Workdays;
+  private readonly cache: DiskCache;
 
-  constructor(cache: DiskCache, workdays: Workdays, baseDir = './.config') {
+  constructor(cache: DiskCache, workdays: Workdays, baseDir: string = './.config') {
     super(baseDir);
     this.workdays = workdays;
     this.cache = cache;
   }
 
+  /** Reads and validates the config of a ref */
   public get(ref: string): ConfigInterface {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-    
-    return JSON.parse(fs.readFileSync(jsonPath).toString());
+    return parseStoredData(configSchema, this.readJson(ref), `Configuration ${ref}`);
   }
 
   public write(ref: string, config: ConfigInterface): void {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    fs.writeFileSync(jsonPath, JSON.stringify(config, null, 2));
+    this.writeJson(ref, config);
 
     this.cache.write(ref, generate(config), config);
     this.workdays.flush(ref);
   }
 
+  /**
+   * Reads all the config files, validates them and regenerates the cache for
+   * every config that changed or whose cache no longer starts in the current year.
+   * A broken config is logged and skipped; it does not stop the others.
+   *
+   * @returns true when every config was processed successfully
+   */
   public regenerateCache(): boolean {
-    // we need to read all the files in the cache dir and regenerate
-    // everything
+    let refs: string[];
     try {
-      const refs = fs.readdirSync(path.resolve(this.baseDir))
-        .filter((item) => item.substring(item.length - 5, item.length) === '.json')
-        .map((item) => item.substring(0, item.length - 5));
-
-      for (const ref of refs) {
-        const currentConfig = this.get(ref);
-
-        // try to get the old configuration to make a compare
-        let oldConfig = {};
-        try {
-          oldConfig = this.cache.getConfig(ref);
-        } catch (e) {}
-
-        // if there is a difference, we do a rollover of the cache
-        if (JSON.stringify(currentConfig) !== JSON.stringify(oldConfig)) {
-          this.write(ref, this.get(ref));
-        }
-      }
+      refs = fs.readdirSync(path.resolve(this.baseDir))
+        .filter((item) => item.endsWith('.json'))
+        .map((item) => item.slice(0, -'.json'.length));
     } catch (e) {
+      console.error(`Could not read config directory ${this.baseDir}:`, errorMessage(e));
       return false;
     }
 
-    return true;
+    const currentYear = String(DateTime.now().year);
+    let success = true;
+
+    for (const ref of refs) {
+      try {
+        const currentConfig = this.get(ref);
+
+        // try to get the old configuration and cache to make a compare
+        let oldConfig: ConfigInterface | undefined;
+        let oldStartDate: string | undefined;
+        try {
+          oldConfig = this.cache.getConfig(ref);
+          oldStartDate = this.cache.get(ref).startDate;
+        } catch {
+          // no (valid) cache yet: it will be generated below
+        }
+
+        const changed = JSON.stringify(currentConfig) !== JSON.stringify(oldConfig);
+        const stale = !oldStartDate?.startsWith(currentYear);
+
+        if (changed || stale) {
+          this.write(ref, currentConfig);
+        }
+      } catch (e) {
+        success = false;
+        console.error(`Skipping config ${ref}:`, errorMessage(e));
+      }
+    }
+
+    return success;
   }
-};
+}
 
 export default Config;

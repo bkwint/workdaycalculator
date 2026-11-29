@@ -1,6 +1,5 @@
-interface IsWorkdayValidationResultInterface {
-  ref: string,
-  date: Date,
-};
-
-export default IsWorkdayValidationResultInterface;
+export interface IsWorkdayValidationResultInterface {
+  ref: string;
+  /** yyyy-MM-dd */
+  date: string;
+}

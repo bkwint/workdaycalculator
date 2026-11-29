@@ -1,39 +1,37 @@
-import { DateTime } from 'luxon';
-
-const nieuwjaarsdag = 'nieuwjaarsdag';
-const paasmaandag = 'paasmaandag';
-const dagVanDeArbeid = 'dag van de arbeid';
-const O_H_Hemelvaart = 'O.H. Hemelvaart';
-const pinkstermaandag = 'pinkstermaandag';
-const nationaleFeestdag = 'nationale feestdag';
-const O_L_V_hemelvaart = 'O.L.V hemelvaart';
-const wapenstilstand = 'wapenstilstand';
-const eersteKerstdag = 'eerste kerstdag';
-
-const be = (year: number, excludeHolidays: string[], easterDate: DateTime) => {
-  return [
-    !excludeHolidays.includes(nieuwjaarsdag) ? `${year}-01-01` : undefined,
-    !excludeHolidays.includes(paasmaandag) ? easterDate.plus({ days: 1}).toISODate() : undefined,
-    !excludeHolidays.includes(dagVanDeArbeid) ? `${year}-05-01` : undefined,
-    !excludeHolidays.includes(O_H_Hemelvaart) ? easterDate.plus({days: 39}).toISODate() : undefined,
-    !excludeHolidays.includes(pinkstermaandag) ? easterDate.plus({days: 50}).toISODate() : undefined,
-    !excludeHolidays.includes(nationaleFeestdag) ? `${year}-07-21` : undefined,
-    !excludeHolidays.includes(O_L_V_hemelvaart) ? `${year}-08-15` : undefined,
-    !excludeHolidays.includes(wapenstilstand) ? `${year}-11-11` : undefined,
-    !excludeHolidays.includes(eersteKerstdag) ? `${year}-12-25` : undefined,
-  ].filter((item) => item);
-}
+import { selectHolidays, type HolidayCalculator } from './common.js';
 
 export const holidays = [
-  nieuwjaarsdag,
-  paasmaandag,
-  dagVanDeArbeid,
-  O_H_Hemelvaart,
-  pinkstermaandag,
-  nationaleFeestdag,
-  O_L_V_hemelvaart,
-  wapenstilstand,
-  eersteKerstdag,
-];
+  'nieuwjaarsdag',
+  'paasmaandag',
+  'dag van de arbeid',
+  'O.H. Hemelvaart',
+  'pinkstermaandag',
+  'nationale feestdag',
+  'O.L.V hemelvaart',
+  'allerheiligen',
+  'wapenstilstand',
+  'eerste kerstdag',
+] as const;
+
+export type BeHoliday = (typeof holidays)[number];
+
+const be: HolidayCalculator = (year, excludeHolidays, easterDate) => {
+  const fromEaster = (days: number): string => easterDate.plus({ days }).toISODate();
+
+  const dates: Record<BeHoliday, string | undefined> = {
+    'nieuwjaarsdag': `${year}-01-01`,
+    'paasmaandag': fromEaster(1),
+    'dag van de arbeid': `${year}-05-01`,
+    'O.H. Hemelvaart': fromEaster(39),
+    'pinkstermaandag': fromEaster(50),
+    'nationale feestdag': `${year}-07-21`,
+    'O.L.V hemelvaart': `${year}-08-15`,
+    'allerheiligen': `${year}-11-01`,
+    'wapenstilstand': `${year}-11-11`,
+    'eerste kerstdag': `${year}-12-25`,
+  };
+
+  return selectHolidays(dates, excludeHolidays);
+};
 
 export default be;

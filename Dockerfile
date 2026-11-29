@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:26-alpine
 
 ADD . /usr/src/app
 
@@ -9,9 +9,8 @@ RUN npm ci \
   && rm Dockerfile \
   && rm README.md \
   && rm -rf ./src \
-  && rm tsconfig.json \
-  && rm webpack.config.js \
-  && mkdir .cache \ 
+  && rm tsconfig*.json \
+  && mkdir .cache \
   && mkdir .config
 
 EXPOSE 8181

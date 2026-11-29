@@ -1,8 +1,6 @@
-import ConfigInterface from "interfaces/ConfigInterface";
+import type { ConfigInterface } from '../ConfigInterface.js';
 
-interface PutConfigValidationResultInterface {
-  ref: string,
-  body: ConfigInterface
-};
-
-export default PutConfigValidationResultInterface;
+export interface PutConfigValidationResultInterface {
+  ref: string;
+  body: ConfigInterface;
+}

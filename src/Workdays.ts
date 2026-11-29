@@ -1,82 +1,88 @@
-import { DateTime } from "luxon";
-import DiskCache from "./DiskCache.js";
+import OutOfRangeError from './errors/OutOfRangeError.js';
+import type { CacheInterface, CacheReader } from './interfaces/CacheInterface.js';
 
 class Workdays {
-  private configs:any;
-  private cache: DiskCache;
+  private readonly configs = new Map<string, CacheInterface>();
+  private readonly cache: CacheReader;
 
-  constructor(cache: DiskCache) {
-    this.configs = [];
+  constructor(cache: CacheReader) {
     this.cache = cache;
   }
-  
-  /**
-   * Generates a key that can be used throughout the workdays object for referencing
-   * the correct bit of memory
-   * 
-   * @param ref string
-   * @returns 
-   */
-  private getKey(ref:string): string {
-    return `ref_${ref}`;
-  };
 
   /**
    * Lazyloading the data for the given reference such that we
    * do not consume more memory than is strictly required
-   * 
-   * @param ref string
    */
-  private lazyLoadConfig(ref: string): void {
-    if (!this?.configs[this.getKey(ref)]) {
-      this.configs[this.getKey(ref)] = this.cache.get(ref);
+  private load(ref: string): CacheInterface {
+    let config = this.configs.get(ref);
+
+    if (!config) {
+      config = this.cache.get(ref);
+      this.configs.set(ref, config);
     }
-  };
 
-  /**
-   * Tells if a givne date is a workday
-   * 
-   * @param ref string
-   * @param date Date
-   * @returns boolean
-   */
-  public isWorkday(ref: string, date: Date): boolean {
-    this.lazyLoadConfig(ref);
+    return config;
+  }
 
-    const dt = DateTime.fromJSDate(date).toFormat('yyyy-MM-dd');
-    // get the index
-    const index = this.configs[this.getKey(ref)].dayToIndex[dt];
+  /** Index of the first workday on or after the given date */
+  private indexOf(config: CacheInterface, date: string): number {
+    const index = date >= config.startDate && date <= config.endDate
+      ? config.dayToIndex[date]
+      : undefined;
 
-    return this.configs[this.getKey(ref)].days[index] === dt;
+    if (index === undefined) {
+      throw new OutOfRangeError(
+        `Date ${date} is outside the configured range ${config.startDate} - ${config.endDate}`
+      );
+    }
+
+    return index;
   }
 
   /**
-   * Fetches the workday after the given date which is workdaysToAdd workdays
-   * in the future
-   * 
-   * @param ref string
-   * @param date Date
-   * @param workdaysToAdd number 
-   * @returns string
+   * Tells if a given date is a workday
+   *
+   * @param date yyyy-MM-dd
    */
-  public getWorkday(ref: string, date: Date, workdaysToAdd: number): string {
-    this.lazyLoadConfig(ref);
+  public isWorkday(ref: string, date: string): boolean {
+    const config = this.load(ref);
 
-    // get the index
-    const index = this.configs[this.getKey(ref)].dayToIndex[DateTime.fromJSDate(date).toFormat('yyyy-MM-dd')];
-
-    return this.configs[this.getKey(ref)].days[index + workdaysToAdd - 1];
+    return config.days[this.indexOf(config, date)] === date;
   }
 
   /**
-   * Flushes the workdays currently in memory such that we can lay load them again from the 
+   * Fetches the workday that is workdaysToAdd workdays after the given date.
+   * The given date itself is never counted, so adding 1 to a Monday gives
+   * Tuesday and adding 1 to a Saturday gives Monday.
+   *
+   * @param date yyyy-MM-dd
+   * @param workdaysToAdd integer >= 1
+   * @returns yyyy-MM-dd
+   */
+  public getWorkday(ref: string, date: string, workdaysToAdd: number): string {
+    const config = this.load(ref);
+    const index = this.indexOf(config, date);
+
+    // skip the date itself when it is a workday
+    const firstAfter = config.days[index] === date ? index + 1 : index;
+    const result = config.days[firstAfter + workdaysToAdd - 1];
+
+    if (result === undefined) {
+      throw new OutOfRangeError(
+        `Result lies beyond the configured range (ends ${config.endDate}), increase numberOfYears`
+      );
+    }
+
+    return result;
+  }
+
+  /**
+   * Flushes the workdays currently in memory such that we can lazy load them again from the
    * disk cache
-   * 
-   * @param ref string 
    */
-  public flush(ref: string) {
-    delete this.configs[this.getKey(ref)];
+  public flush(ref: string): void {
+    this.configs.delete(ref);
   }
-};
+}
 
 export default Workdays;

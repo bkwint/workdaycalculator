@@ -1,22 +1,17 @@
 import { easter } from 'date-easter';
 import { DateTime } from 'luxon';
 
-import nl from './zones/nl.js';
-import be from './zones/be.js';
+import { zones, type Zone } from './zones/index.js';
 
-import ZoneNotFoundError from './../errors/ZoneNotFoundError.js';
+const getHolidays = (year: number, zone: Zone, excludeHolidays: readonly string[] = []): string[] => {
+  const { month, day } = easter(year);
+  const easterDate = DateTime.fromObject({ year, month, day });
 
-const getHolidays = (year: number, zone: string, excludeHolidays: string[]): string[] => {
-  const easterDate = DateTime.fromISO(easter(year).toString());
-  
-  switch (zone) {
-    case 'nl':
-      return nl(year, excludeHolidays, easterDate);
-    case 'be':
-      return be(year, excludeHolidays, easterDate);
-    default:
-      throw new ZoneNotFoundError(`Zone ${zone} does not exist`);
+  if (!easterDate.isValid) {
+    throw new Error(`Could not determine the easter date for ${year}`);
   }
+
+  return zones[zone].calculate(year, excludeHolidays, easterDate);
 };
 
 export default getHolidays;

@@ -1,46 +1,29 @@
-import fs from 'fs';
-import CacheInterface from './interfaces/CacheInterface.js';
 import IOBase from './IOBase.js';
-import path from 'path';
-import ConfigInterface from 'interfaces/ConfigInterface.js';
+import cacheFileSchema from './validation/domain/cacheFile.js';
+import { parseStoredData } from './validation/validators.js';
+import type { CacheFileInterface, CacheInterface, CacheReader } from './interfaces/CacheInterface.js';
+import type { ConfigInterface } from './interfaces/ConfigInterface.js';
 
-class DiskCache extends IOBase {
+class DiskCache extends IOBase implements CacheReader {
   constructor(baseDir: string = './.cache') {
     super(baseDir);
   }
 
+  private read(ref: string): CacheFileInterface {
+    return parseStoredData(cacheFileSchema, this.readJson(ref), `Cache file of ${ref}`);
+  }
+
   public get(ref: string): CacheInterface {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    const json = JSON.parse(fs.readFileSync(jsonPath).toString());
-
-    return json.cache;
+    return this.read(ref).cache;
   }
 
   public getConfig(ref: string): ConfigInterface {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    const json = JSON.parse(fs.readFileSync(jsonPath).toString());
-
-    return json.config;
+    return this.read(ref).config;
   }
 
-  public write(ref: string, body: CacheInterface, config: ConfigInterface): void {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    return fs.writeFileSync(jsonPath, JSON.stringify({
-      config,
-      cache: body
-    }, null, 2));
+  public write(ref: string, cache: CacheInterface, config: ConfigInterface): void {
+    const file: CacheFileInterface = { config, cache };
+    this.writeJson(ref, file);
   }
 }
 
