@@ -10,7 +10,10 @@
     "moduleResolution": "node",
     "baseUrl": "./src/",
     "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "rootDir": "./"
   },
-  "include": ["./**/*"]
+  "include": [
+    "src/**/*"
+  ]
 }

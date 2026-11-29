@@ -18,121 +18,127 @@ import { holidays as nl } from './lib/zones/nl.js';
 import { holidays as be } from './lib/zones/be.js';
 import ZoneNotFoundError from './errors/ZoneNotFoundError.js';
 import HttpError from './errors/HttpError.js';
+import basicAuth, { Credentials } from './middleware/basicAuth.js';
 
-// create the express application
-const app = express();
-app.use(express.json());
-
-// Setup the application
-const cache = new DiskCache();
-const workdays = new Workdays(cache);
-const config = new Config(cache, workdays);
-
-
-// regenerates all the configs and puts then in memory
-// and on disk if the config has changed
-if (!config.regenerateCache()) {
-  console.error('Not all configurations could be loaded, see the errors above');
+export interface AppOptions {
+  configDir?: string,
+  cacheDir?: string,
+  // credentials for the PUT config endpoint; without them that endpoint is disabled
+  credentials?: Credentials,
 }
 
-// define all the endpoints
-app.get('/v1/:ref/isWorkday/:date', async (req, res, next): Promise<void> => {
-  try {
-    const { ref, date } = await validateIsWorkdayRequest(req.params);
+export const createApp = (options: AppOptions = {}) => {
+  // create the express application
+  const app = express();
+  app.use(express.json());
 
-    res.json({
-      status: 'SUCCESS',
-      result: workdays.isWorkday(ref, date)
-    });
-  } catch (e) {
-    next(e);
-  }
-});
+  // Setup the application
+  const cache = new DiskCache(options.cacheDir);
+  const workdays = new Workdays(cache);
+  const config = new Config(cache, workdays, options.configDir);
 
-app.get('/v1/:ref/addWorkdays/:date/:add', async (req, res, next): Promise<void> => {
-  try {
-    const { ref, date, add } = await validateAddWorkdaysRequest(req.params);
-
-    res.json({
-      status: 'SUCCESS',
-      result: workdays.getWorkday(ref, date, add)
-    });
-  } catch (e) {
-    next(e);
-  }
-});
-
-app.get('/v1/:ref/config', async (req, res, next): Promise<void> => {
-  try {
-    const { ref } = await validateGetConfigRequest(req.params);
-
-    res.json({
-      status: 'SUCCESS',
-      result: config.get(ref)
-    });
-  } catch (e) {
-    next(e);
-  }  
-});
-
-app.put('/v1/:ref/config', async (req, res, next): Promise<void> => {
-  try {
-    const { ref, body } = await validatePutConfigRequest({
-      ref: req.params?.ref,
-      body: req.body
-    })
-
-    // write the body to the config file
-    config.write(ref, body);  
-
-    res.json({
-      status: 'SUCCESS',
-    });
-  } catch (e) {
-    next(e);
-  }
-});
-
-app.get('/v1/holidays/:zone', (req, res, next): void => {
-  let holidays: string[] = [];
-  switch (req.params?.zone) {
-    case 'nl':
-      holidays = nl;
-      break;
-    case 'be':
-      holidays = be;
-      break;
-    default:
-      // pass to the error handler: a throw here would not be caught by express
-      return next(new ZoneNotFoundError(`Zone ${req.params?.zone} not found`));
+  // regenerates all the configs and puts then in memory
+  // and on disk if the config has changed
+  if (!config.regenerateCache()) {
+    console.error('Not all configurations could be loaded, see the errors above');
   }
 
-  res.json({
-    status: 'SUCCESS',
-    result: holidays
+  // define all the endpoints
+  app.get('/v1/:ref/isWorkday/:date', async (req, res, next): Promise<void> => {
+    try {
+      const { ref, date } = await validateIsWorkdayRequest(req.params);
+
+      res.json({
+        status: 'SUCCESS',
+        result: workdays.isWorkday(ref, date)
+      });
+    } catch (e) {
+      next(e);
+    }
   });
-})
 
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  let status = 500;
-  if (Joi.isError(err)) {
-    status = 400;
-  } else if (typeof (err as HttpError).status === 'number') {
-    status = (err as HttpError).status;
-  }
+  app.get('/v1/:ref/addWorkdays/:date/:add', async (req, res, next): Promise<void> => {
+    try {
+      const { ref, date, add } = await validateAddWorkdaysRequest(req.params);
 
-  if (status === 500) {
-    console.error(err);
-  }
-
-  res.status(status).json({
-    status: 'FAILED',
-    // do not leak internal details (such as file paths) on unexpected errors
-    message: status === 500 ? 'Internal server error' : err.message
+      res.json({
+        status: 'SUCCESS',
+        result: workdays.getWorkday(ref, date, add)
+      });
+    } catch (e) {
+      next(e);
+    }
   });
-});
 
-// start the application
-app.listen(8181, (): void => {
-  console.log('listening for requests');
-});
+  app.get('/v1/:ref/config', async (req, res, next): Promise<void> => {
+    try {
+      const { ref } = await validateGetConfigRequest(req.params);
+
+      res.json({
+        status: 'SUCCESS',
+        result: config.get(ref)
+      });
+    } catch (e) {
+      next(e);
+    }  
+  });
+
+  app.put('/v1/:ref/config', basicAuth(options.credentials), async (req, res, next): Promise<void> => {
+    try {
+      const { ref, body } = await validatePutConfigRequest({
+        ref: req.params?.ref,
+        body: req.body
+      })
+
+      // write the body to the config file
+      config.write(ref, body);  
+
+      res.json({
+        status: 'SUCCESS',
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.get('/v1/holidays/:zone', (req, res, next): void => {
+    let holidays: string[] = [];
+    switch (req.params?.zone) {
+      case 'nl':
+        holidays = nl;
+        break;
+      case 'be':
+        holidays = be;
+        break;
+      default:
+        // pass to the error handler: a throw here would not be caught by express
+        return next(new ZoneNotFoundError(`Zone ${req.params?.zone} not found`));
+    }
+
+    res.json({
+      status: 'SUCCESS',
+      result: holidays
+    });
+  })
+
+  app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+    let status = 500;
+    if (Joi.isError(err)) {
+      status = 400;
+    } else if (typeof (err as HttpError).status === 'number') {
+      status = (err as HttpError).status;
+    }
+
+    if (status === 500) {
+      console.error(err);
+    }
+
+    res.status(status).json({
+      status: 'FAILED',
+      // do not leak internal details (such as file paths) on unexpected errors
+      message: status === 500 ? 'Internal server error' : err.message
+    });
+  });
+
+  return app;
+};

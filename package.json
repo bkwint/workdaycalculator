@@ -4,11 +4,12 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "start": "node dist/src/app.js",
-    "start:local": "nodemon --esm ./src/app.ts",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node dist/src/server.js",
+    "start:local": "nodemon --exec 'npm run build && npm start' --watch src --ext ts",
+    "test": "vitest run",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "build": "tsc"
+    "build": "tsc",
+    "test:watch": "vitest"
   },
   "author": "",
   "license": "ISC",
@@ -24,10 +25,16 @@
     "webpack": "^5.79.0"
   },
   "devDependencies": {
-    "jest": "^29.4.3",
+    "@types/node": "^18.19.0",
+    "@types/supertest": "^7.2.1",
     "nodemon": "^2.0.20",
+    "supertest": "^7.3.2",
     "ts-loader": "^9.4.2",
     "ts-node": "^10.9.1",
-    "typescript": "^4.9.5"
+    "typescript": "^4.9.5",
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@types/node": "^18.19.0"
   }
 }
