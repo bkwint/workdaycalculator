@@ -12,11 +12,16 @@ const tweedeKerstdag = 'tweede kerstdag';
 const bevrijdingsdag = 'bevrijdingsdag';
 
 const zone = (year: number, excludeHolidays: string[], easterDate: DateTime) => {
+  // when April 27th is a Sunday, koningsdag is celebrated on Saturday April 26th
+  const koningsdagDate = DateTime.fromObject({ year, month: 4, day: 27 }).weekday === 7
+    ? `${year}-04-26`
+    : `${year}-04-27`;
+
   const result = [
     !excludeHolidays.includes(nieuwjaar) ? `${year}-01-01` : undefined,
     !excludeHolidays.includes(eerstePaasdag) ? easterDate.toISODate() : undefined,
     !excludeHolidays.includes(tweedePaasdag) ? easterDate.plus({ days: 1}).toISODate() : undefined,
-    !excludeHolidays.includes(koningsdag) ? `${year}-04-27` : undefined,
+    !excludeHolidays.includes(koningsdag) ? koningsdagDate : undefined,
     !excludeHolidays.includes(hemelvaartsdag) ? easterDate.plus({days: 39}).toISODate() : undefined,
     !excludeHolidays.includes(eerstePinksterdag) ? easterDate.plus({days: 49}).toISODate() : undefined,
     !excludeHolidays.includes(tweedePinksterdag) ? easterDate.plus({days: 50}).toISODate() : undefined,

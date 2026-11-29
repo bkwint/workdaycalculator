@@ -1,6 +1,6 @@
 interface IsWorkdayValidationResultInterface {
   ref: string,
-  date: Date,
+  date: string,
 };
 
 export default IsWorkdayValidationResultInterface;

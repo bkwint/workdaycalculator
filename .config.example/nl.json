@@ -1,12 +1,7 @@
 {
-    "zone": "nl",
-    "workdays": [
-      1,
-      2,
-      3,
-      4,
-      5
-    ],
-    "maxDate": "2050-12-31",
-    "exclude": []
-  }
+  "zone": "nl",
+  "numberOfYears": 1,
+  "workdays": [1, 2, 3, 4, 5],
+  "exclude": [],
+  "excludeHolidays": []
+}

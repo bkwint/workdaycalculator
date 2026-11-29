@@ -11,7 +11,7 @@ RUN npm ci \
   && rm -rf ./src \
   && rm tsconfig.json \
   && rm webpack.config.js \
-  && mkdir .cache \ 
+  && mkdir .cache \
   && mkdir .config
 
 EXPOSE 8181

@@ -1,11 +1,14 @@
 import path from 'path';
 import fs from 'fs';
+import { DateTime } from 'luxon';
 import DiskCache from "./DiskCache.js";
 import Workdays from "./Workdays.js";
 
 import generate from './lib/generate.js';
 import ConfigInterface from './interfaces/ConfigInterface.js';
 import IOBase from './IOBase.js';
+import NotFoundError from './errors/NotFoundError.js';
+import configSchema from './validation/domain/config.js';
 
 class Config extends IOBase {
   private workdays: Workdays;
@@ -22,7 +25,11 @@ class Config extends IOBase {
 
     // make sure we can only read from the given path
     this.assertValidPath(jsonPath);
-    
+
+    if (!fs.existsSync(jsonPath)) {
+      throw new NotFoundError(`Configuration ${ref} not found`);
+    }
+
     return JSON.parse(fs.readFileSync(jsonPath).toString());
   }
 
@@ -38,33 +45,55 @@ class Config extends IOBase {
     this.workdays.flush(ref);
   }
 
+  /**
+   * Reads all the config files, validates them and regenerates the cache for
+   * every config that changed or whose cache no longer starts in the current year.
+   * A broken config is logged and skipped; it does not stop the others.
+   *
+   * @returns boolean true when every config was processed successfully
+   */
   public regenerateCache(): boolean {
-    // we need to read all the files in the cache dir and regenerate
-    // everything
+    let refs: string[];
     try {
-      const refs = fs.readdirSync(path.resolve(this.baseDir))
-        .filter((item) => item.substring(item.length - 5, item.length) === '.json')
+      refs = fs.readdirSync(path.resolve(this.baseDir))
+        .filter((item) => item.endsWith('.json'))
         .map((item) => item.substring(0, item.length - 5));
-
-      for (const ref of refs) {
-        const currentConfig = this.get(ref);
-
-        // try to get the old configuration to make a compare
-        let oldConfig = {};
-        try {
-          oldConfig = this.cache.getConfig(ref);
-        } catch (e) {}
-
-        // if there is a difference, we do a rollover of the cache
-        if (JSON.stringify(currentConfig) !== JSON.stringify(oldConfig)) {
-          this.write(ref, this.get(ref));
-        }
-      }
     } catch (e) {
+      console.error(`Could not read config directory ${this.baseDir}:`, (e as Error).message);
       return false;
     }
 
-    return true;
+    const currentYear = String(DateTime.now().year);
+    let success = true;
+
+    for (const ref of refs) {
+      try {
+        const { value: currentConfig, error } = configSchema.validate(this.get(ref), { convert: true });
+        if (error) {
+          throw error;
+        }
+
+        // try to get the old configuration and cache to make a compare
+        let oldConfig = {};
+        let oldStartDate: string | undefined;
+        try {
+          oldConfig = this.cache.getConfig(ref);
+          oldStartDate = this.cache.get(ref).startDate;
+        } catch (e) {}
+
+        const changed = JSON.stringify(currentConfig) !== JSON.stringify(oldConfig);
+        const stale = !oldStartDate || !oldStartDate.startsWith(currentYear);
+
+        if (changed || stale) {
+          this.write(ref, currentConfig);
+        }
+      } catch (e) {
+        success = false;
+        console.error(`Skipping config ${ref}:`, (e as Error).message);
+      }
+    }
+
+    return success;
   }
 };
 

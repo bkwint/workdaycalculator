@@ -109,5 +109,5 @@ Calculates the next workday based ont he given date and the number of days we sh
 To run the application in Docker with persistence take the following steps:
 ```
 $ docker build -t workdaysapi .
-$ docker run -p 127.0.0.1:8181:8181 -v ${PWD}/.cache:/usr/src/app/.cache -v ${PWD}/.config:/usr/src/app/.cache workdaysapi 
+$ docker run -p 127.0.0.1:8181:8181 -v ${PWD}/.cache:/usr/src/app/.cache -v ${PWD}/.config:/usr/src/app/.config workdaysapi
 ```

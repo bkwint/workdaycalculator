@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express';
+import Joi from 'joi';
 
 // // Joi validation schema's
 import { 
@@ -16,6 +17,7 @@ import Config from './Config.js';
 import { holidays as nl } from './lib/zones/nl.js';
 import { holidays as be } from './lib/zones/be.js';
 import ZoneNotFoundError from './errors/ZoneNotFoundError.js';
+import HttpError from './errors/HttpError.js';
 
 // create the express application
 const app = express();
@@ -29,7 +31,9 @@ const config = new Config(cache, workdays);
 
 // regenerates all the configs and puts then in memory
 // and on disk if the config has changed
-config.regenerateCache();
+if (!config.regenerateCache()) {
+  console.error('Not all configurations could be loaded, see the errors above');
+}
 
 // define all the endpoints
 app.get('/v1/:ref/isWorkday/:date', async (req, res, next): Promise<void> => {
@@ -89,8 +93,8 @@ app.put('/v1/:ref/config', async (req, res, next): Promise<void> => {
   }
 });
 
-app.get('/v1/holidays/:zone', async (req, res, next): Promise<void> => {
-  let holidays = [];
+app.get('/v1/holidays/:zone', (req, res, next): void => {
+  let holidays: string[] = [];
   switch (req.params?.zone) {
     case 'nl':
       holidays = nl;
@@ -99,7 +103,8 @@ app.get('/v1/holidays/:zone', async (req, res, next): Promise<void> => {
       holidays = be;
       break;
     default:
-      throw new ZoneNotFoundError(`Zone ${req.params?.zone} not found`);
+      // pass to the error handler: a throw here would not be caught by express
+      return next(new ZoneNotFoundError(`Zone ${req.params?.zone} not found`));
   }
 
   res.json({
@@ -109,9 +114,21 @@ app.get('/v1/holidays/:zone', async (req, res, next): Promise<void> => {
 })
 
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  res.status(500).json({
+  let status = 500;
+  if (Joi.isError(err)) {
+    status = 400;
+  } else if (typeof (err as HttpError).status === 'number') {
+    status = (err as HttpError).status;
+  }
+
+  if (status === 500) {
+    console.error(err);
+  }
+
+  res.status(status).json({
     status: 'FAILED',
-    message: err.message
+    // do not leak internal details (such as file paths) on unexpected errors
+    message: status === 500 ? 'Internal server error' : err.message
   });
 });
 

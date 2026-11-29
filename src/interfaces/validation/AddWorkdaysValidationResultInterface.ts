@@ -1,6 +1,6 @@
 interface AddWorkdaysValidationResultInterface {
   ref: string,
-  date: Date,
+  date: string,
   add: number,
 };
 

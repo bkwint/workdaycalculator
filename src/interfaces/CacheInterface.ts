@@ -1,5 +1,7 @@
 interface CacheInterface {
-  dayToIndex: any,
+  startDate: string,
+  endDate: string,
+  dayToIndex: Record<string, number>,
   days: string[],
 }
 

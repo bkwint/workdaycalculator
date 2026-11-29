@@ -1,81 +1,92 @@
-import { DateTime } from "luxon";
 import DiskCache from "./DiskCache.js";
+import CacheInterface from "./interfaces/CacheInterface.js";
+import OutOfRangeError from "./errors/OutOfRangeError.js";
 
 class Workdays {
-  private configs:any;
+  private configs: Map<string, CacheInterface>;
   private cache: DiskCache;
 
   constructor(cache: DiskCache) {
-    this.configs = [];
+    this.configs = new Map();
     this.cache = cache;
   }
-  
-  /**
-   * Generates a key that can be used throughout the workdays object for referencing
-   * the correct bit of memory
-   * 
-   * @param ref string
-   * @returns 
-   */
-  private getKey(ref:string): string {
-    return `ref_${ref}`;
-  };
 
   /**
    * Lazyloading the data for the given reference such that we
    * do not consume more memory than is strictly required
-   * 
+   *
    * @param ref string
    */
-  private lazyLoadConfig(ref: string): void {
-    if (!this?.configs[this.getKey(ref)]) {
-      this.configs[this.getKey(ref)] = this.cache.get(ref);
+  private load(ref: string): CacheInterface {
+    let config = this.configs.get(ref);
+
+    if (!config) {
+      config = this.cache.get(ref);
+      this.configs.set(ref, config);
     }
-  };
+
+    return config;
+  }
+
+  private assertInRange(config: CacheInterface, date: string): void {
+    if (date < config.startDate || date > config.endDate) {
+      throw new OutOfRangeError(
+        `Date ${date} is outside the configured range ${config.startDate} - ${config.endDate}`
+      );
+    }
+  }
 
   /**
-   * Tells if a givne date is a workday
-   * 
+   * Tells if a given date is a workday
+   *
    * @param ref string
-   * @param date Date
+   * @param date string yyyy-MM-dd
    * @returns boolean
    */
-  public isWorkday(ref: string, date: Date): boolean {
-    this.lazyLoadConfig(ref);
+  public isWorkday(ref: string, date: string): boolean {
+    const config = this.load(ref);
+    this.assertInRange(config, date);
 
-    const dt = DateTime.fromJSDate(date).toFormat('yyyy-MM-dd');
-    // get the index
-    const index = this.configs[this.getKey(ref)].dayToIndex[dt];
-
-    return this.configs[this.getKey(ref)].days[index] === dt;
+    return config.days[config.dayToIndex[date]] === date;
   }
 
   /**
-   * Fetches the workday after the given date which is workdaysToAdd workdays
-   * in the future
-   * 
+   * Fetches the workday that is workdaysToAdd workdays after the given date.
+   * The given date itself is never counted, so adding 1 to a Monday gives
+   * Tuesday and adding 1 to a Saturday gives Monday.
+   *
    * @param ref string
-   * @param date Date
-   * @param workdaysToAdd number 
+   * @param date string yyyy-MM-dd
+   * @param workdaysToAdd number (>= 1)
    * @returns string
    */
-  public getWorkday(ref: string, date: Date, workdaysToAdd: number): string {
-    this.lazyLoadConfig(ref);
+  public getWorkday(ref: string, date: string, workdaysToAdd: number): string {
+    const config = this.load(ref);
+    this.assertInRange(config, date);
 
-    // get the index
-    const index = this.configs[this.getKey(ref)].dayToIndex[DateTime.fromJSDate(date).toFormat('yyyy-MM-dd')];
+    // index of the first workday on or after the given date
+    const index = config.dayToIndex[date];
+    // skip the date itself when it is a workday
+    const firstAfter = config.days[index] === date ? index + 1 : index;
+    const result = config.days[firstAfter + workdaysToAdd - 1];
 
-    return this.configs[this.getKey(ref)].days[index + workdaysToAdd - 1];
+    if (result === undefined) {
+      throw new OutOfRangeError(
+        `Result lies beyond the configured range (ends ${config.endDate}), increase numberOfYears`
+      );
+    }
+
+    return result;
   }
 
   /**
-   * Flushes the workdays currently in memory such that we can lay load them again from the 
+   * Flushes the workdays currently in memory such that we can lazy load them again from the
    * disk cache
-   * 
-   * @param ref string 
+   *
+   * @param ref string
    */
   public flush(ref: string) {
-    delete this.configs[this.getKey(ref)];
+    this.configs.delete(ref);
   }
 };
 
