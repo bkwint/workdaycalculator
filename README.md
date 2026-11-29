@@ -35,6 +35,7 @@ See `.config.example/nl.json`.
 $ npm ci
 $ npm test          # run the test suite (vitest)
 $ npm run typecheck
+$ npm run lint        # oxlint, forbids explicit `any`
 $ npm run start:local
 ```
 
