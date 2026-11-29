@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 
-import ConfigInterface from 'interfaces/ConfigInterface';
-import CacheInterface from 'interfaces/CacheInterface';
+import type ConfigInterface from '../interfaces/ConfigInterface.js';
+import type CacheInterface from '../interfaces/CacheInterface.js';
 
 import getHolidays from './getHolidays.js';
 

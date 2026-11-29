@@ -23,7 +23,7 @@ const be = (year: number, excludeHolidays: string[], easterDate: DateTime) => {
     !excludeHolidays.includes(allerheiligen) ? `${year}-11-01` : undefined,
     !excludeHolidays.includes(wapenstilstand) ? `${year}-11-11` : undefined,
     !excludeHolidays.includes(eersteKerstdag) ? `${year}-12-25` : undefined,
-  ].filter((item) => item);
+  ].filter((item): item is string => item !== undefined);
 }
 
 export const holidays = [

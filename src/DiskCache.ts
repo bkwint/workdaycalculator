@@ -2,7 +2,7 @@ import fs from 'fs';
 import CacheInterface from './interfaces/CacheInterface.js';
 import IOBase from './IOBase.js';
 import path from 'path';
-import ConfigInterface from 'interfaces/ConfigInterface.js';
+import type ConfigInterface from './interfaces/ConfigInterface.js';
 import NotFoundError from './errors/NotFoundError.js';
 
 class DiskCache extends IOBase {

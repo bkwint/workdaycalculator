@@ -34,7 +34,7 @@ const zone = (year: number, excludeHolidays: string[], easterDate: DateTime) => 
     result.push(`${year}-05-05`);
   }
 
-  return result.filter((item) => item);
+  return result.filter((item): item is string => item !== undefined);
 }
 
 export const holidays = [

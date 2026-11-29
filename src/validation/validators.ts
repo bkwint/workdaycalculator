@@ -2,10 +2,10 @@ import addWorkdaysRequest from './request/addWorkdaysRequest.js';
 import getConfigRequest from './request/getConfigRequest.js';
 import putConfigRequest from './request/putConfigRequest.js';
 import isWorkdayRequest from './request/isWorkdayRequest.js';
-import AddWorkdaysValidationResultInterface from 'interfaces/validation/AddWorkdaysValidationResultInterface.js';
-import GetConfigValidationResultInterface from 'interfaces/validation/GetConfigValidationResultInterface.js';
-import PutConfigValidationResultInterface from 'interfaces/validation/PutConfigValidationResultInterface.js';
-import IsWorkdayValidationResultInterface from 'interfaces/validation/IsWorkdayValidationResultInterface.js';
+import type AddWorkdaysValidationResultInterface from '../interfaces/validation/AddWorkdaysValidationResultInterface.js';
+import type GetConfigValidationResultInterface from '../interfaces/validation/GetConfigValidationResultInterface.js';
+import type PutConfigValidationResultInterface from '../interfaces/validation/PutConfigValidationResultInterface.js';
+import type IsWorkdayValidationResultInterface from '../interfaces/validation/IsWorkdayValidationResultInterface.js';
 
 const VALIDATOR_OPTIONS = {
   convert: true,
