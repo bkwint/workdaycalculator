@@ -3,10 +3,9 @@
 declare module 'date-easter' {
   export interface EasterDate {
     readonly year: number;
+    /** 1-12, not zero based */
     readonly month: number;
     readonly day: number;
-    /** yyyy-MM-dd */
-    toString(): string;
   }
 
   export function easter(year: number): EasterDate;

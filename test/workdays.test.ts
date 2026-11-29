@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { DateTime } from 'luxon';
 import generate from '../src/lib/generate.js';
 import Workdays from '../src/Workdays.js';
-import DiskCache from '../src/DiskCache.js';
 import OutOfRangeError from '../src/errors/OutOfRangeError.js';
-import ConfigInterface from '../src/interfaces/ConfigInterface.js';
+import type { ConfigInterface } from '../src/interfaces/ConfigInterface.js';
+import type { CacheReader } from '../src/interfaces/CacheInterface.js';
 
 const today = DateTime.fromISO('2026-06-15');
 
@@ -20,7 +20,8 @@ const config = (overrides: Partial<ConfigInterface> = {}): ConfigInterface => ({
 // Workdays backed by an in-memory cache instead of the disk
 const workdaysFor = (cfg: ConfigInterface) => {
   const cache = generate(cfg, today);
-  return new Workdays({ get: () => cache } as unknown as DiskCache);
+  const reader: CacheReader = { get: () => cache };
+  return new Workdays(reader);
 };
 
 describe('generate', () => {

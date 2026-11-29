@@ -1,45 +1,33 @@
 import path from 'path';
 import fs from 'fs';
 import { DateTime } from 'luxon';
-import DiskCache from "./DiskCache.js";
-import Workdays from "./Workdays.js";
+import type DiskCache from './DiskCache.js';
+import type Workdays from './Workdays.js';
 
 import generate from './lib/generate.js';
-import ConfigInterface from './interfaces/ConfigInterface.js';
+import errorMessage from './lib/errorMessage.js';
 import IOBase from './IOBase.js';
-import NotFoundError from './errors/NotFoundError.js';
 import configSchema from './validation/domain/config.js';
+import { parseStoredData } from './validation/validators.js';
+import type { ConfigInterface } from './interfaces/ConfigInterface.js';
 
 class Config extends IOBase {
-  private workdays: Workdays;
-  private cache: DiskCache;
+  private readonly workdays: Workdays;
+  private readonly cache: DiskCache;
 
-  constructor(cache: DiskCache, workdays: Workdays, baseDir = './.config') {
+  constructor(cache: DiskCache, workdays: Workdays, baseDir: string = './.config') {
     super(baseDir);
     this.workdays = workdays;
     this.cache = cache;
   }
 
+  /** Reads and validates the config of a ref */
   public get(ref: string): ConfigInterface {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    if (!fs.existsSync(jsonPath)) {
-      throw new NotFoundError(`Configuration ${ref} not found`);
-    }
-
-    return JSON.parse(fs.readFileSync(jsonPath).toString());
+    return parseStoredData(configSchema, this.readJson(ref), `Configuration ${ref}`);
   }
 
   public write(ref: string, config: ConfigInterface): void {
-    const jsonPath = path.resolve(this.baseDir, `${ref}.json`);
-
-    // make sure we can only read from the given path
-    this.assertValidPath(jsonPath);
-
-    fs.writeFileSync(jsonPath, JSON.stringify(config, null, 2));
+    this.writeJson(ref, config);
 
     this.cache.write(ref, generate(config), config);
     this.workdays.flush(ref);
@@ -50,16 +38,16 @@ class Config extends IOBase {
    * every config that changed or whose cache no longer starts in the current year.
    * A broken config is logged and skipped; it does not stop the others.
    *
-   * @returns boolean true when every config was processed successfully
+   * @returns true when every config was processed successfully
    */
   public regenerateCache(): boolean {
     let refs: string[];
     try {
       refs = fs.readdirSync(path.resolve(this.baseDir))
         .filter((item) => item.endsWith('.json'))
-        .map((item) => item.substring(0, item.length - 5));
+        .map((item) => item.slice(0, -'.json'.length));
     } catch (e) {
-      console.error(`Could not read config directory ${this.baseDir}:`, (e as Error).message);
+      console.error(`Could not read config directory ${this.baseDir}:`, errorMessage(e));
       return false;
     }
 
@@ -68,33 +56,32 @@ class Config extends IOBase {
 
     for (const ref of refs) {
       try {
-        const { value: currentConfig, error } = configSchema.validate(this.get(ref), { convert: true });
-        if (error) {
-          throw error;
-        }
+        const currentConfig = this.get(ref);
 
         // try to get the old configuration and cache to make a compare
-        let oldConfig = {};
+        let oldConfig: ConfigInterface | undefined;
         let oldStartDate: string | undefined;
         try {
           oldConfig = this.cache.getConfig(ref);
           oldStartDate = this.cache.get(ref).startDate;
-        } catch (e) {}
+        } catch {
+          // no (valid) cache yet: it will be generated below
+        }
 
         const changed = JSON.stringify(currentConfig) !== JSON.stringify(oldConfig);
-        const stale = !oldStartDate || !oldStartDate.startsWith(currentYear);
+        const stale = !oldStartDate?.startsWith(currentYear);
 
         if (changed || stale) {
           this.write(ref, currentConfig);
         }
       } catch (e) {
         success = false;
-        console.error(`Skipping config ${ref}:`, (e as Error).message);
+        console.error(`Skipping config ${ref}:`, errorMessage(e));
       }
     }
 
     return success;
   }
-};
+}
 
 export default Config;

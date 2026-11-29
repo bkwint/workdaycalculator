@@ -1,21 +1,17 @@
-import DiskCache from "./DiskCache.js";
-import CacheInterface from "./interfaces/CacheInterface.js";
-import OutOfRangeError from "./errors/OutOfRangeError.js";
+import OutOfRangeError from './errors/OutOfRangeError.js';
+import type { CacheInterface, CacheReader } from './interfaces/CacheInterface.js';
 
 class Workdays {
-  private configs: Map<string, CacheInterface>;
-  private cache: DiskCache;
+  private readonly configs = new Map<string, CacheInterface>();
+  private readonly cache: CacheReader;
 
-  constructor(cache: DiskCache) {
-    this.configs = new Map();
+  constructor(cache: CacheReader) {
     this.cache = cache;
   }
 
   /**
    * Lazyloading the data for the given reference such that we
    * do not consume more memory than is strictly required
-   *
-   * @param ref string
    */
   private load(ref: string): CacheInterface {
     let config = this.configs.get(ref);
@@ -28,26 +24,30 @@ class Workdays {
     return config;
   }
 
-  private assertInRange(config: CacheInterface, date: string): void {
-    if (date < config.startDate || date > config.endDate) {
+  /** Index of the first workday on or after the given date */
+  private indexOf(config: CacheInterface, date: string): number {
+    const index = date >= config.startDate && date <= config.endDate
+      ? config.dayToIndex[date]
+      : undefined;
+
+    if (index === undefined) {
       throw new OutOfRangeError(
         `Date ${date} is outside the configured range ${config.startDate} - ${config.endDate}`
       );
     }
+
+    return index;
   }
 
   /**
    * Tells if a given date is a workday
    *
-   * @param ref string
-   * @param date string yyyy-MM-dd
-   * @returns boolean
+   * @param date yyyy-MM-dd
    */
   public isWorkday(ref: string, date: string): boolean {
     const config = this.load(ref);
-    this.assertInRange(config, date);
 
-    return config.days[config.dayToIndex[date]] === date;
+    return config.days[this.indexOf(config, date)] === date;
   }
 
   /**
@@ -55,17 +55,14 @@ class Workdays {
    * The given date itself is never counted, so adding 1 to a Monday gives
    * Tuesday and adding 1 to a Saturday gives Monday.
    *
-   * @param ref string
-   * @param date string yyyy-MM-dd
-   * @param workdaysToAdd number (>= 1)
-   * @returns string
+   * @param date yyyy-MM-dd
+   * @param workdaysToAdd integer >= 1
+   * @returns yyyy-MM-dd
    */
   public getWorkday(ref: string, date: string, workdaysToAdd: number): string {
     const config = this.load(ref);
-    this.assertInRange(config, date);
+    const index = this.indexOf(config, date);
 
-    // index of the first workday on or after the given date
-    const index = config.dayToIndex[date];
     // skip the date itself when it is a workday
     const firstAfter = config.days[index] === date ? index + 1 : index;
     const result = config.days[firstAfter + workdaysToAdd - 1];
@@ -82,12 +79,10 @@ class Workdays {
   /**
    * Flushes the workdays currently in memory such that we can lazy load them again from the
    * disk cache
-   *
-   * @param ref string
    */
-  public flush(ref: string) {
+  public flush(ref: string): void {
     this.configs.delete(ref);
   }
-};
+}
 
 export default Workdays;

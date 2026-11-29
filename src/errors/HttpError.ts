@@ -1,5 +1,5 @@
 class HttpError extends Error {
-  public status: number;
+  public readonly status: number;
 
   constructor(message: string, status: number) {
     super(message);

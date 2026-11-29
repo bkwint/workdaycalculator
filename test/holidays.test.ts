@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import getHolidays from '../src/lib/getHolidays.js';
-import ZoneNotFoundError from '../src/errors/ZoneNotFoundError.js';
+import { isZone, zoneNames, zones } from '../src/lib/zones/index.js';
 
 describe('nl holidays', () => {
   it('returns the fixed and Easter based holidays (Easter 2026 = April 5th)', () => {
@@ -53,6 +53,18 @@ describe('be holidays', () => {
   });
 });
 
-it('throws for an unknown zone', () => {
-  expect(() => getHolidays(2026, 'xx', [])).toThrow(ZoneNotFoundError);
+describe('zones', () => {
+  it('recognises the supported zones', () => {
+    expect(zoneNames).toEqual(['nl', 'be']);
+    expect(isZone('nl')).toBe(true);
+    expect(isZone('xx')).toBe(false);
+    expect(isZone('toString')).toBe(false); // not fooled by Object.prototype
+  });
+
+  it.each(zoneNames)('%s: every holiday name can be excluded', (zone) => {
+    // excluding all names must leave no holidays, so no name is missing a date
+    for (const year of [2025, 2026]) {
+      expect(getHolidays(year, zone, zones[zone].holidayNames)).toEqual([]);
+    }
+  });
 });

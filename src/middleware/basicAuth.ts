@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'crypto';
-import { Request, Response, NextFunction } from 'express';
+import type { RequestHandler } from 'express';
 import HttpError from '../errors/HttpError.js';
 
 export interface Credentials {
@@ -15,7 +15,7 @@ const safeEqual = (a: string, b: string): boolean =>
  * HTTP Basic authentication. When no credentials are configured the protected
  * endpoints are disabled (fail closed) instead of being left open.
  */
-const basicAuth = (credentials?: Credentials) => (req: Request, res: Response, next: NextFunction): void => {
+const basicAuth = (credentials?: Credentials): RequestHandler => (req, res, next) => {
   if (!credentials) {
     return next(new HttpError('Config updates are disabled: no credentials configured on the server', 503));
   }

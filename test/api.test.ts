@@ -56,6 +56,12 @@ describe('PUT /v1/:ref/config authentication', () => {
     expect(get.body.result.exclude).toEqual([`${year}-12-01`]);
   });
 
+  it('rejects a malformed JSON body with a 400', async () => {
+    const res = await request(app()).put('/v1/test/config').auth('admin', 's3cret')
+      .set('Content-Type', 'application/json').send('{"zone": ');
+    expect(res.status).toBe(400);
+  });
+
   it('validates the body', async () => {
     const res = await request(app()).put('/v1/test/config').auth('admin', 's3cret')
       .send({ ...nlConfig, zone: 'xx' });
@@ -91,6 +97,14 @@ describe('workday endpoints', () => {
     const res = await request(app()).get('/v1/unknown/config');
     expect(res.status).toBe(404);
     expect(res.body.message).not.toContain(dir);
+  });
+
+  it('returns a 500 without details when a cache file on disk is corrupt', async () => {
+    const server = app();
+    fs.writeFileSync(path.join(cacheDir, 'test.json'), JSON.stringify({ config: nlConfig, cache: { days: 'x' } }));
+    const res = await request(server).get(`/v1/test/isWorkday/${year}-06-01`);
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ status: 'FAILED', message: 'Internal server error' });
   });
 
   it('skips a broken config file without affecting the others', async () => {

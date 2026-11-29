@@ -1,5 +1,3 @@
-interface GetConfigValidationResultInterface {
-  ref: string
-};
-
-export default GetConfigValidationResultInterface;
+export interface GetConfigValidationResultInterface {
+  ref: string;
+}

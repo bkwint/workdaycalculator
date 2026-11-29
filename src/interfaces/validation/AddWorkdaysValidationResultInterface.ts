@@ -1,7 +1,6 @@
-interface AddWorkdaysValidationResultInterface {
-  ref: string,
-  date: string,
-  add: number,
-};
-
-export default AddWorkdaysValidationResultInterface;
+export interface AddWorkdaysValidationResultInterface {
+  ref: string;
+  /** yyyy-MM-dd */
+  date: string;
+  add: number;
+}
