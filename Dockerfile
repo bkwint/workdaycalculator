@@ -10,7 +10,6 @@ RUN npm ci \
   && rm README.md \
   && rm -rf ./src \
   && rm tsconfig*.json \
-  && rm webpack.config.js \
   && mkdir .cache \
   && mkdir .config
 

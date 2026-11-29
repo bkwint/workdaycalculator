@@ -36,7 +36,8 @@ $ npm ci
 $ npm test          # run the test suite (vitest)
 $ npm run typecheck
 $ npm run lint        # oxlint, forbids explicit `any`
-$ npm run start:local
+$ npm run audit       # better-npm-audit, fails on known vulnerabilities
+$ npm run start:local # rebuilds and restarts on changes
 ```
 
 # Startup actions
